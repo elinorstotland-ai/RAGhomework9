@@ -1,0 +1,25 @@
+Create a Google Colab-compatible Jupyter notebook named 1-index-ferncastle-policy.ipynb for the Ferncastle Support Bot homework. Adapt the indexing workflow from the instructor notebook 1-index-store-policy.ipynb, but do not reuse Brightloop-specific assumptions.
+
+Source document and data:
+- Load the local project file data/Ferncastle_Home_Policy.pdf using a relative path from the repository root. Do not download the Brightloop PDF.
+- Use PyPDFLoader to create one LangChain Document per page. Preserve source, page and page_label metadata, and demonstrate extracted text previews.
+- Do not assume the Ferncastle PDF has Brightloop's footer, its version label, a Section 1.2 Definitions heading, or Brightloop-specific policy topics. Avoid hard-coded cleanup/extraction unless inspection of Ferncastle's actual text justifies it.
+- Split the page Documents using RecursiveCharacterTextSplitter with chunk_size=1000, chunk_overlap=150, add_start_index=True. Show chunk count and representative text plus page metadata.
+
+Embeddings and vector database:
+- Use OpenAIEmbeddings(model="text-embedding-3-small") and explain the 1536-dimensional vector requirement.
+- Read OPENAI_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY and SUPABASE_DB_URI from google.colab.userdata.get(). Never hardcode, print, or expose secrets. Put OPENAI_API_KEY into os.environ for the OpenAI integration. Use clear missing-secret errors that do not reveal secret values.
+- Install langchain-openai, langchain-community, langchain-text-splitters, supabase, psycopg[binary] and pypdf.
+- Use psycopg and the database URI to create (idempotently) the pgvector extension if needed, a Ferncastle-specific vector table, an HNSW cosine index, RLS and service_role grants, and a SQL function named match_policy_chunks. Put the table and function in the existing ferncastle schema; never use rag_example and never drop the schema. The vector table should have id uuid, content text, metadata jsonb and embedding vector(1536).
+- The SQL search function accepts query_embedding vector(1536), match_count int default null, filter jsonb default '{}'; returns id, content, metadata and cosine similarity; filters metadata with @>, orders by cosine distance `<=>`, and limits by match_count. Use a suitable search_path and notify PostgREST to reload.
+- Explain that ferncastle must be added under Supabase's Exposed schemas for REST access. Create a Supabase client using ClientOptions(schema="ferncastle") and the SUPABASE_SECRET_KEY. Test access without printing credentials.
+- Store page Documents with SupabaseVectorStore.from_documents using table_name="policy_chunks" and query_name="match_policy_chunks". Before a rerun, truncate only ferncastle.policy_chunks, never the customers/products/orders/order_items tables. Print the indexed row count.
+- Include a test retrieval cell using similarity_search_with_relevance_scores for Ferncastle policy questions. Print passage preview, page number and score.
+
+Notebook writing requirements:
+- Explain each major step in short Markdown cells before the related code.
+- Start with a clear introduction, prerequisites and Colab working-directory requirements (data/Ferncastle_Home_Policy.pdf must be available).
+- Include clear, generic errors for missing secrets, database setup, schema exposure and indexing, without exposing credentials.
+- Keep outputs cleared and execution_count null. Do not run the notebook or execute SQL during notebook generation.
+- End by explaining that the later chatbot must use the same schema, table, function and embedding model, while customer/order lookup belongs in a separate structured-data tool. Warn against dropping the ferncastle schema because it contains homework data.
+- Save this complete prompt beside the notebook as prompts/1-index-ferncastle-policy.txt.
